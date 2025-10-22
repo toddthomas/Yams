@@ -217,6 +217,71 @@ final class NodeTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(node.alias, nil)
         // ^^ still nil because the alias property is nil
     }
+
+    func testFlowSequenceStyleIsPreserved() throws {
+        let yaml = """
+            ---
+            list: ["one", "two", "three"]
+            """
+
+        let firstNode = try Yams.compose(yaml: yaml, preserveNodeStyles: true)!
+        var flowSequence = try XCTUnwrap(firstNode["list"])
+        XCTAssertEqual(flowSequence.sequence?.style, .flow)
+
+        let allNodes = Array(try Yams.compose_all(yaml: yaml, preserveNodeStyles: true))
+        flowSequence = try XCTUnwrap(allNodes.first?["list"])
+        XCTAssertEqual(flowSequence.sequence?.style, .flow)
+    }
+
+    func testBlockSequenceStyleIsPreserved() throws {
+        let yaml = """
+            ---
+            list:
+            - one
+            - two
+            - three
+            """
+
+        let node = try Yams.compose(yaml: yaml, preserveNodeStyles: true)!
+        var blockSequence = try XCTUnwrap(node["list"])
+        XCTAssertEqual(blockSequence.sequence?.style, .block)
+
+        let allNodes = Array(try Yams.compose_all(yaml: yaml, preserveNodeStyles: true))
+        blockSequence = try XCTUnwrap(allNodes.first?["list"])
+        XCTAssertEqual(blockSequence.sequence?.style, .block)
+    }
+
+    func testFlowMappingStyleIsPreserved() throws {
+        let yaml = """
+            ---
+            thing: { size: 4, color: "blue" }
+            """
+
+        let node = try Yams.compose(yaml: yaml, preserveNodeStyles: true)!
+        var flowMapping = try XCTUnwrap(node["thing"])
+        XCTAssertEqual(flowMapping.mapping?.style, .flow)
+
+        let allNodes = Array(try Yams.compose_all(yaml: yaml, preserveNodeStyles: true))
+        flowMapping = try XCTUnwrap(allNodes.first?["thing"])
+        XCTAssertEqual(flowMapping.mapping?.style, .flow)
+    }
+
+    func testBlockMappingStyleIsPreserved() throws {
+        let yaml = """
+            ---
+            thing:
+              size: 4
+              color: blue
+            """
+
+        let node = try Yams.compose(yaml: yaml, preserveNodeStyles: true)!
+        var blockMapping = try XCTUnwrap(node["thing"])
+        XCTAssertEqual(blockMapping.mapping?.style, .block)
+
+        let allNodes = Array(try Yams.compose_all(yaml: yaml, preserveNodeStyles: true))
+        blockMapping = try XCTUnwrap(allNodes.first?["thing"])
+        XCTAssertEqual(blockMapping.mapping?.style, .block)
+    }
 }
 
 extension NodeTests {

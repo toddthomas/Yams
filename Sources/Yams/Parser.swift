@@ -69,8 +69,13 @@ public func load(yaml: String,
 public func compose_all(yaml: String,
                         _ resolver: Resolver = .default,
                         _ constructor: Constructor = .default,
-                        _ encoding: Parser.Encoding = .default) throws -> YamlSequence<Node> {
-    let parser = try Parser(yaml: yaml, resolver: resolver, constructor: constructor, encoding: encoding)
+                        _ encoding: Parser.Encoding = .default,
+                        preserveNodeStyles: Bool = false) throws -> YamlSequence<Node> {
+    let parser = try Parser(yaml: yaml,
+                            resolver: resolver,
+                            constructor: constructor,
+                            encoding: encoding,
+                            preserveNodeStyles: preserveNodeStyles)
     return YamlSequence(parser.nextRoot)
 }
 
@@ -88,8 +93,14 @@ public func compose_all(yaml: String,
 public func compose(yaml: String,
                     _ resolver: Resolver = .default,
                     _ constructor: Constructor = .default,
-                    _ encoding: Parser.Encoding = .default) throws -> Node? {
-    return try Parser(yaml: yaml, resolver: resolver, constructor: constructor, encoding: encoding).singleRoot()
+                    _ encoding: Parser.Encoding = .default,
+                    preserveNodeStyles: Bool = false) throws -> Node? {
+    return try Parser(yaml: yaml,
+                      resolver: resolver,
+                      constructor: constructor,
+                      encoding: encoding,
+                      preserveNodeStyles: preserveNodeStyles)
+    .singleRoot()
 }
 
 /// Sequence that holds an error.
@@ -156,6 +167,8 @@ public final class Parser {
     }
     /// Encoding
     public let encoding: Encoding
+    /// Whether to preserve the style of each node detected in the document being parsed.
+    public let preserveNodeStyles: Bool
 
     /// Set up a `Parser` with a `String` value as input.
     ///
@@ -163,16 +176,19 @@ public final class Parser {
     /// - parameter resolver: Resolver, `.default` if omitted.
     /// - parameter constructor: Constructor, `.default` if omitted.
     /// - parameter encoding: Encoding, `.default` if omitted.
+    /// - parameter preserveNodeStyles: Bool, `false` if omitted.
     ///
     /// - throws: `YamlError`.
     public init(yaml string: String,
                 resolver: Resolver = .default,
                 constructor: Constructor = .default,
-                encoding: Encoding = .default) throws {
+                encoding: Encoding = .default,
+                preserveNodeStyles: Bool = false) throws {
         yaml = string
         self.resolver = resolver
         self.constructor = constructor
         self.encoding = encoding
+        self.preserveNodeStyles = preserveNodeStyles
 
         yaml_parser_initialize(&parser)
         switch encoding {
@@ -363,9 +379,14 @@ private extension Parser {
             event = try parse()
         }
         let anchor = firstEvent.sequenceAnchor
+        let sequenceStyle = if preserveNodeStyles {
+            firstEvent.sequenceStyle
+        } else {
+            event.sequenceStyle
+        }
         let node = Node.sequence(.init(array,
                                        tag(firstEvent.sequenceTag),
-                                       event.sequenceStyle,
+                                       sequenceStyle,
                                        firstEvent.startMark,
                                        anchor))
         register(anchor: anchor, to: node)
@@ -385,9 +406,14 @@ private extension Parser {
         let keys = pairs.map { $0.0 }
         try checkDuplicates(mappingKeys: keys)
         let anchor = firstEvent.mappingAnchor
+        let mappingStyle = if preserveNodeStyles {
+            firstEvent.mappingStyle
+        } else {
+            event.mappingStyle
+        }
         let node = Node.mapping(.init(pairs,
                                       tag(firstEvent.mappingTag),
-                                      event.mappingStyle,
+                                      mappingStyle,
                                       firstEvent.startMark,
                                       anchor))
         register(anchor: anchor, to: node)
